@@ -5,10 +5,9 @@ from datetime import date
 JEDA_HARI = 30                 # selesai pendidikan dalam 30 hari terakhir -> perlu konfirmasi
 REGION_BERATURAN = range(1, 19)  # aturan uker + tim berlaku untuk Region 01-18
 
-REGION = ["01 Medan", "02 Pekanbaru", "03 Padang", "04 Palembang", "05 Bandar Lampung",
-          "06 Jakarta 1", "07 Jakarta 2", "08 Jakarta 3", "09 Bandung", "10 Semarang",
-          "11 Yogyakarta", "12 Surabaya", "13 Malang", "14 Banjarmasin", "15 Makassar",
-          "16 Manado", "17 Denpasar", "18 Jayapura", "Kantor Pusat / Lainnya"]
+KOTA = ["Medan", "Pekanbaru", "Padang", "Palembang", "Bandar Lampung", "Jakarta 1", "Jakarta 2", "Jakarta 3",
+        "Bandung", "Semarang", "Yogyakarta", "Surabaya", "Malang", "Banjarmasin", "Makassar", "Manado", "Denpasar", "Jayapura"]
+REGION = [f"Region {i:02d} {k}" for i, k in enumerate(KOTA, 1)]
 
 SATU_FILE = "__file__"
 AMAN, KONFIRMASI, DITOLAK = "Aman", "Perlu konfirmasi", "Ditolak"
@@ -32,16 +31,19 @@ def baca_pn(v):
 
 
 def baca_region(v):
-    """Kembalikan nama region baku, atau None bila tidak dikenali."""
+    """Nama region baku. Selain Region 01-18 (mis. Audit Intern) dipakai apa adanya. None bila kosong/nomornya salah."""
     k = kunci(v)
-    m = re.match(r"^(?:ro|region|regional office)?\s*0*(\d{1,2})(?!\d)", k)
-    if m and 1 <= int(m[1]) <= 18:
-        return REGION[int(m[1]) - 1]
-    return REGION[-1] if k.startswith(("kantor pusat", "lainnya", "ho", "head office")) else None
+    m = re.match(r"^(?:ro|region|regional|regional office)?\s*0*(\d{1,2})(?!\d)", k)
+    if m:
+        return REGION[int(m[1]) - 1] if 1 <= int(m[1]) <= 18 else None
+    k = re.sub(r"^(ro|regional office|regional|region)\s+", "", k)
+    for nama, kota in zip(REGION, KOTA):
+        if k == kota.lower(): return nama
+    return rapikan(v)[:60] or None
 
 
 def nomor_region(region):
-    m = re.match(r"^(\d{2})\b", region or "")
+    m = re.match(r"^Region (\d{2})\b", region or "")
     return int(m[1]) if m else None
 
 
@@ -77,9 +79,12 @@ def cek_peserta(calon, program, terdaftar):
         elif (t["program_id"] == program["id"]
               and nomor_region(calon["region"]) in REGION_BERATURAN
               and calon["region"] == t["region"]
-              and kunci(calon["uker"]) == kunci(t["uker"])
-              and kunci(calon["orgeh"]) == kunci(t["orgeh"])):
-            tolak.append(f"Satu uker dan tim dengan {t['nama']} (PN {t['pn']}){oleh}")
+              and kunci(calon["uker"]) == kunci(t["uker"])):
+            if kunci(calon["orgeh"]) and kunci(t["orgeh"]):
+                if kunci(calon["orgeh"]) == kunci(t["orgeh"]):
+                    tolak.append(f"Satu unit kerja dan tim dengan {t['nama']} (PN {t['pn']}){oleh}")
+            elif kunci(calon.get("peran")) and kunci(calon.get("peran")) == kunci(t.get("peran")):
+                konfirmasi.append(f"Mungkin satu tim dengan {t['nama']} (PN {t['pn']}): unit kerja dan peran sama, orgeh belum diisi{oleh}")
     return (DITOLAK if tolak else KONFIRMASI if konfirmasi else AMAN), tolak + konfirmasi
 
 
