@@ -1,0 +1,9 @@
+[client]
+toolbarMode = "minimal"
+[server]
+headless = true
+maxUploadSize = 30
+[browser]
+gatherUsageStats = false
+[theme]
+primaryColor = "#0857C3"
